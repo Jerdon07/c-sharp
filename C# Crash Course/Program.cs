@@ -1,158 +1,197 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Dynamic;
-using System.Globalization;
-using System.IO;
-using System.Linq;
-using System.Net;
-using System.Text;
-using System.Threading.Tasks;
+﻿using C__Crash_Course.Models;
+using C__Crash_Course.Services;
 
-namespace C__Crash_Course
+StudentService studentService = new();
+
+bool isRunning = true;
+
+while (isRunning)
 {
-    internal class Program
+    Console.Clear();
+
+    Console.WriteLine("Student Record Generator\n");
+    Console.WriteLine("1. View All Students");
+    Console.WriteLine("2. Find Student");
+    Console.WriteLine("3. Add Student");
+    Console.WriteLine("4. Update Student");
+    Console.WriteLine("5. Delete Student");
+    Console.WriteLine("0. Exit");
+    Console.Write("Enter option: ");
+
+    string? choice = Console.ReadLine();
+
+    switch (choice)
     {
-        private static List<Task> tasks = new List<Task>();
-        private static readonly string filePath = "C:\\Users\\jdlit\\source\\repos\\C# Crash Course\\tasks.txt";
-        static void Main(string[] args)
-        {
-            LoadTasks();
-            Console.WriteLine("Welcome to my ToDo app!");
-
-            while (true)
-            {
-                Console.WriteLine("1. Add");
-                Console.WriteLine("2. Remove");
-                Console.WriteLine("3. List");
-                Console.WriteLine("4. Complete");
-                Console.WriteLine("5. Save");
-                Console.WriteLine("6. Exit");
-
-                Console.Write("Enter: ");
-                string input = Console.ReadLine();
-
-                switch (input)
-                {
-                    case "1":
-                        AddTask();
-                        break;
-                    case "2":
-                        RemoveTask();
-                        break;
-                    case "3":
-                        ListTasks();
-                        break;
-                    case "4":
-                        MarkTaskComplete();
-                        break;
-                    case "5":
-                        SaveTasks();
-                        break;
-                    case "6":
-                        SaveTasks();
-                        Console.WriteLine("Goodbye!");
-                        return;
-                    default:
-                        Console.WriteLine("Invalid option.");
-                        break;
-                }
-            }
-        }
-
-        private static void AddTask()
-        {
-            Console.Write("Enter task description: ");
-            string description = Console.ReadLine();
-            if (string.IsNullOrWhiteSpace(description))
-            {
-                Console.WriteLine("Task description cannot be empty");
-                return;
-            }
-
-            tasks.Add(new Task { Description = description, IsComplete = false });
-            Console.WriteLine("Task added.");
-        }
-
-        private static void RemoveTask()
-        {
-            ListTasks();
-            Console.Write("Enter task number to remove: ");
-
-            if (int.TryParse(Console.ReadLine(), out int index) && index > 0 && index <= tasks.Count)
-            {
-                tasks.RemoveAt(index - 1);
-                Console.WriteLine("Task removed.");
-            }
-            else Console.WriteLine("Invalid task number");
-        }
-
-        private static void ListTasks()
-        {
-            if (tasks.Count == 0)
-            {
-                Console.WriteLine("No tasts available.");
-                return;
-            }
-
-            Console.WriteLine("\nYour tasks:");
-            for (int i = 0; i < tasks.Count; i++)
-            {
-                string status = tasks[i].IsComplete ? "[Completed]" : "[Pending]";
-                Console.WriteLine($"{i + 1} . {status} {tasks[i].Description}");
-            }
-
-            Console.WriteLine();
-        }
-
-        private static void MarkTaskComplete()
-        {
-            ListTasks();
-            Console.Write("Enter task number to mark as complete: ");
-
-            if (int.TryParse(Console.ReadLine(), out int index) && index > 0 && index <= tasks.Count)
-            {
-                tasks[index - 1].IsComplete = true;
-                Console.WriteLine("Task marked as complete");
-            }
-            else Console.WriteLine("Invalid task number.");
-        }
-
-        private static void SaveTasks()
-        {
-            using (StreamWriter writer = new StreamWriter(filePath))
-            {
-                foreach (var task in tasks)
-                {
-                    writer.WriteLine($"{task.Description}|{task.IsComplete}");
-                }
-            }
-
-            Console.WriteLine("Tasks saved to file.");
-        }
-
-        private static void LoadTasks()
-        {
-            if (File.Exists(filePath))
-            {
-                using (StreamReader reader = new StreamReader(filePath))
-                {
-                    string line;
-                    while ((line = reader.ReadLine()) != null)
-                    {
-                        string[] parts = line.Split('|');
-                        if (parts.Length == 2 && bool.TryParse(parts[1], out bool isComplete))
-                        {
-                            tasks.Add(new Task { Description = parts[0], IsComplete = isComplete });
-                        }
-                    }
-                }
-            }
-        }
+        case "1":
+            await ViewAllStudentsAsync(studentService);
+            break;
+        case "2":
+            await FindStudentAsync(studentService);
+            break;
+        case "3":
+            await CreateStudentAsync(studentService);
+            break;
+        case "4":
+            await UpdateStudentAsync(studentService);
+            break;
+        case "5":
+            await DeleteStudentAsync(studentService);
+            break;
+        case "0":
+            isRunning = false;
+            break;
+        default:
+            Console.WriteLine("Invalid option");
+            break;
     }
 
-    class Task
+    if (isRunning)
     {
-        public string Description { get; set; }
-        public bool IsComplete { get; set; }
+        Console.WriteLine("\nPress any key to continue...");
+        Console.ReadKey();
     }
+}
+
+Console.WriteLine("Goodbye!");
+
+static async Task ViewAllStudentsAsync(StudentService service)
+{
+    List<Student> students = await service.GetStudentsAsync();
+
+    if (students.Count == 0)
+    {
+        Console.WriteLine("No student records found.");
+        return;
+    }
+
+    foreach (var student in students)
+    {
+        Console.WriteLine(
+            $"ID: {student.Id} | Name: {student.Name} | Grade: {student.Grade}"
+        );
+    }
+}
+
+static async Task FindStudentAsync(StudentService service)
+{
+    Console.Write("\nEnter student ID: ");
+
+    if (!int.TryParse(Console.ReadLine(), out int id))
+    {
+        Console.WriteLine("Invalid ID.");
+        return;
+    }
+
+    Student? student = await service.GetByIdAsync(id);
+
+    if (student is null)
+    {
+        Console.WriteLine("Student not found.");
+        return;
+    }
+
+    Console.WriteLine($"\nID: {student.Id}");
+    Console.WriteLine($"Name: {student.Name}");
+    Console.WriteLine($"Grade: {student.Grade}");
+}
+
+static async Task CreateStudentAsync(StudentService service)
+{
+    Console.Write("\nEnter student name: ");
+    string name = Console.ReadLine() ?? "";
+
+    Console.Write("Enter student grade: ");
+
+    if (!double.TryParse(Console.ReadLine(), out double grade))
+    {
+        Console.WriteLine("Invalid grade.");
+        return;
+    }
+
+    if (string.IsNullOrWhiteSpace(name) || grade < 60 || grade > 99)
+    {
+        Console.WriteLine("Invalid student information.");
+        return;
+    }
+
+    Student student = await service.CreateAsync(name, grade);
+
+    Console.WriteLine($"Student created successfully! ID: {student.Id}");
+}
+
+static async Task UpdateStudentAsync(StudentService service)
+{
+    Console.Write("\nEnter student ID: ");
+
+    if (!int.TryParse(Console.ReadLine(), out int id))
+    {
+        Console.WriteLine("Invalid ID.");
+        return;
+    }
+
+    Student? existingStudent = await service.GetByIdAsync(id);
+
+    if (existingStudent is null)
+    {
+        Console.WriteLine("Student not found.");
+        return;
+    }
+
+    Console.Write($"Enter new name ({existingStudent.Name}): ");
+    string name = Console.ReadLine() ?? "";
+
+    Console.Write($"Enter new grade ({existingStudent.Grade}): ");
+
+    if (!double.TryParse(Console.ReadLine(), out double grade))
+    {
+        Console.WriteLine("Invalid grade.");
+        return;
+    }
+
+    if (string.IsNullOrWhiteSpace(name) || grade < 60 || grade > 99)
+    {
+        Console.WriteLine("Invalid student information");
+        return;
+    }
+
+    bool updated = await service.UpdateAsync(id, name, grade);
+
+    Console.WriteLine(
+        updated ? "Student updated successfully!" : "Update failed."
+    );
+}
+
+static async Task DeleteStudentAsync(StudentService service)
+{
+    Console.Write("\nEnter student ID: ");
+
+    if (!int.TryParse(Console.ReadLine(), out int id))
+    {
+        Console.WriteLine("Invalid ID.");
+        return;
+    }
+
+    Student? student = await service.GetByIdAsync(id);
+
+    if (student is null)
+    {
+        Console.WriteLine("Student not found.");
+        return;
+    }
+
+    Console.Write($"Delete {student.Name}? (Y/N): ");
+
+    string? confirmation = Console.ReadLine();
+
+    if (confirmation?.ToUpper() != "Y")
+    {
+        Console.WriteLine("Deletion cancelled.");
+        return;
+    }
+
+    bool deleted = await service.DeleteAsync(id);
+
+    Console.WriteLine(
+        deleted ? "Student deleted successfully!" : "Deletion failed."
+    );
 }
